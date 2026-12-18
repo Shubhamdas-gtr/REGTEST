@@ -14,6 +14,7 @@ dependencies = [
     "pyyaml",
     "rich",
     "httpx",
+    "jsonschema",
 ]
 
 [project.optional-dependencies]

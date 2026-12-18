@@ -9,6 +9,9 @@ from collections.abc import Callable
 
 from promptgress.assertions.base import Assertion, AssertionResult
 from promptgress.assertions.contains import ContainsAssertion, NotContainsAssertion
+from promptgress.assertions.json_schema import JsonSchemaAssertion, JsonValidAssertion
+from promptgress.assertions.max_length import MaxLengthAssertion
+from promptgress.assertions.regex import RegexAssertion
 from promptgress.config import AssertionConfig
 
 _ASSERTION_TYPES: dict[str, type[Assertion]] = {}
@@ -37,6 +40,10 @@ def register_assertion(
 # Built-in assertions (explicit registration, as with providers).
 register_assertion("contains")(ContainsAssertion)
 register_assertion("not_contains")(NotContainsAssertion)
+register_assertion("regex")(RegexAssertion)
+register_assertion("max_length")(MaxLengthAssertion)
+register_assertion("json_valid")(JsonValidAssertion)
+register_assertion("json_schema")(JsonSchemaAssertion)
 
 
 def available_assertions() -> tuple[str, ...]:
