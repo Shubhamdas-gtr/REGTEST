@@ -1,0 +1,23 @@
+name: summarizer
+provider: mock/echo
+params:
+  temperature: 0
+prompt: |
+  Summarize the following text in one sentence:
+  {text}
+
+tests:
+  - id: short-sentence
+    vars:
+      text: "The cat sat on the mat."
+    assert:
+      - type: contains
+        value: "cat"
+      - type: max_length
+        value: 120
+  - id: mentions-input
+    vars:
+      text: "The quick brown fox jumps over the lazy dog."
+    assert:
+      - type: contains
+        value: "fox"
