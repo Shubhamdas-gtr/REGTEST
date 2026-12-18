@@ -3,15 +3,30 @@
 Git-aware prompt regression testing for Python teams. Change a prompt,
 run one command, see exactly what got better or worse.
 
-> Status: M1 (Foundation) complete — suite config models, YAML loader,
-> provider base, `MockProvider`, `OllamaProvider`, and provider registry,
-> all covered by tests. The async runner and CLI arrive in M2.
+> Status: M2 (Run) complete — suite config/YAML loader, `MockProvider` +
+> `OllamaProvider`, assertions (`contains`, `not_contains`, `regex`,
+> `max_length`, `json_valid`, `json_schema`), async runner with bounded
+> concurrency, and the `regtest run` CLI with Rich table + exit codes.
+> Baselines, comparison, and SQLite storage arrive in M3.
 > Not yet published to PyPI.
+
+Once published:
 
 ```bash
 pip install promptgress
 regtest run suite.yaml
 ```
+
+## Usage (from source)
+
+```powershell
+.\.venv\Scripts\regtest providers
+.\.venv\Scripts\regtest run examples\summarizer.yaml
+.\.venv\Scripts\regtest run examples\summarizer.yaml --max-concurrency 2
+```
+
+Exit codes: `0` all passed · `1` assertion failures · `2` config/usage
+error · `3` provider error.
 
 ## Development
 
