@@ -5,6 +5,14 @@ from dataclasses import dataclass
 from typing import Any
 
 
+class ProviderError(RuntimeError):
+    """A provider call failed (network, HTTP status, or bad response).
+
+    The runner/CLI catches this one type for exit code 3, instead of
+    leaking httpx exceptions or raw HTTP details to the user.
+    """
+
+
 @dataclass(frozen=True)
 class ProviderResponse:
     """One model response: the text plus how it was produced.
