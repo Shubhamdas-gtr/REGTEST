@@ -1,9 +1,6 @@
-"""Runner: execute one suite test case (prompt -> provider -> assertions).
+"""Runner: execute a suite (prompt -> provider -> assertions -> results)."""
 
-Concurrency across cases (run_suite, asyncio.Semaphore) arrives in
-step 4b; this module is the single-case core it will compose.
-"""
-
+import asyncio
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -13,6 +10,7 @@ from promptgress.assertions.base import AssertionResult
 from promptgress.assertions.registry import run_assertion
 from promptgress.config import AssertionConfig, SuiteConfig, TestCaseConfig
 from promptgress.providers.base import Provider
+from promptgress.providers.registry import get_provider
 
 
 class RunnerError(RuntimeError):
@@ -42,6 +40,35 @@ class TestCaseResult:
     tokens_in: int | None = None
     tokens_out: int | None = None
     cached: bool = False
+
+
+@dataclass(frozen=True)
+class SuiteRunResult:
+    """All case results of one suite run, in suite-definition order."""
+
+    suite_name: str
+    provider: str
+    results: list[TestCaseResult]
+
+    @property
+    def total(self) -> int:
+        """Number of test cases in the run."""
+        return len(self.results)
+
+    @property
+    def passed_count(self) -> int:
+        """Number of passed test cases."""
+        return sum(result.passed for result in self.results)
+
+    @property
+    def failed_count(self) -> int:
+        """Number of failed test cases."""
+        return self.total - self.passed_count
+
+    @property
+    def all_passed(self) -> bool:
+        """True when every test case passed (what exit code 0 hinges on)."""
+        return self.failed_count == 0
 
 
 def resolve_prompt(suite: SuiteConfig, suite_dir: Path) -> str:
@@ -124,4 +151,53 @@ async def run_test_case(
         latency_ms=response.latency_ms,
         tokens_in=response.tokens_in,
         tokens_out=response.tokens_out,
+    )
+
+
+async def run_suite(
+    suite: SuiteConfig,
+    provider: Provider | None = None,
+    *,
+    suite_dir: Path,
+    max_concurrency: int = 5,
+) -> SuiteRunResult:
+    """Run every test case in a suite with bounded concurrency.
+
+    The prompt template is resolved once, before any provider call, so
+    a missing prompt file fails fast. Cases run concurrently through an
+    ``asyncio.Semaphore`` (at most ``max_concurrency`` provider calls at
+    once — important for rate-limited or single-GPU providers), but
+    results are returned in suite-definition order, not finish order.
+
+    Args:
+        suite: Validated suite configuration.
+        provider: Provider to use; built from the suite via the
+            registry when omitted.
+        suite_dir: Directory containing the suite YAML (for ``prompt_file``).
+        max_concurrency: Maximum simultaneous provider calls.
+
+    Returns:
+        All case results in suite order.
+
+    Raises:
+        RunnerError: Invalid ``max_concurrency``, prompt-file problem,
+            missing variable, or unknown assertion.
+        ProviderError: Unknown suite provider, or a provider call failed.
+    """
+    if max_concurrency < 1:
+        raise RunnerError(f"max_concurrency must be >= 1, got {max_concurrency}")
+
+    prompt_template = resolve_prompt(suite, suite_dir)
+    actual_provider = provider if provider is not None else get_provider(suite)
+    semaphore = asyncio.Semaphore(max_concurrency)
+
+    async def run_one(test_case: TestCaseConfig) -> TestCaseResult:
+        async with semaphore:
+            return await run_test_case(test_case, actual_provider, prompt_template)
+
+    results = await asyncio.gather(*(run_one(test_case) for test_case in suite.tests))
+    return SuiteRunResult(
+        suite_name=suite.name,
+        provider=suite.provider,
+        results=list(results),
     )
