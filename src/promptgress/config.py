@@ -1,14 +1,22 @@
 """Pydantic models for REGTEST suite files.
 
 These models describe the *shape* of a suite (see AGENTS.md section 4).
-Loading YAML from disk is a separate step; here we only validate data
-that has already been parsed into Python objects.
+``load_suite`` at the bottom of this module handles reading YAML from
+disk and turning every failure into one friendly ``SuiteError``.
 """
 
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+import yaml
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 
 
 class AssertionConfig(BaseModel):
@@ -95,3 +103,60 @@ class SuiteConfig(BaseModel):
     def model_name(self) -> str:
         """The model part of ``provider``, e.g. ``echo`` in ``mock/echo``."""
         return self.provider.partition("/")[2]
+
+
+class SuiteError(Exception):
+    """A suite file could not be loaded or is invalid.
+
+    This is the user-facing error type: the CLI (M2) catches it and
+    prints the message with exit code 2 instead of a traceback.
+    """
+
+
+def load_suite(path: str | Path) -> SuiteConfig:
+    """Load a suite YAML file from disk and validate it.
+
+    Args:
+        path: Path to the ``.yaml`` suite file.
+
+    Returns:
+        The validated suite configuration.
+
+    Raises:
+        SuiteError: If the file is missing, unreadable, not valid YAML,
+            empty, not a top-level mapping, or fails validation. The
+            message names the offending field where Pydantic reports one.
+    """
+    suite_path = Path(path)
+
+    try:
+        text = suite_path.read_text(encoding="utf-8")
+    except FileNotFoundError as exc:
+        raise SuiteError(f"Suite file not found: {suite_path}") from exc
+    except OSError as exc:
+        raise SuiteError(f"Could not read suite file {suite_path}: {exc}") from exc
+
+    try:
+        data = yaml.safe_load(text)
+    except yaml.YAMLError as exc:
+        raise SuiteError(f"Invalid YAML in {suite_path}: {exc}") from exc
+
+    if data is None:
+        raise SuiteError(f"Suite file is empty: {suite_path}")
+    if not isinstance(data, dict):
+        raise SuiteError(
+            f"Suite file {suite_path} must contain a mapping at the top "
+            "level (keys like 'name:', 'provider:', 'prompt:', 'tests:')"
+        )
+
+    try:
+        return SuiteConfig.model_validate(data)
+    except ValidationError as exc:
+        lines = [
+            f"  - {'.'.join(str(part) for part in error['loc']) or 'suite'}: "
+            f"{error['msg']}"
+            for error in exc.errors()
+        ]
+        raise SuiteError(
+            f"Invalid suite in {suite_path}:\n" + "\n".join(lines)
+        ) from exc
