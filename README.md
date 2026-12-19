@@ -3,6 +3,8 @@
 Git-aware prompt regression testing for Python teams. Change a prompt,
 run one command, see exactly what got better or worse.
 
+![REGTEST terminal demo: saving a baseline, then comparing against main after a breaking change](docs/assets/demo.gif)
+
 > Status: **M5 (Ship) complete — `promptgress 0.1.0` is published on
 > PyPI** and released on GitHub. Everything in M4 plus CI (lint +
 > Python 3.10/3.12/3.14 test matrix) and trusted publishing via

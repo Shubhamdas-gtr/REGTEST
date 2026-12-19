@@ -8,6 +8,8 @@ REGTEST runs your prompt against them, checks the outputs with assertions,
 stores the run in SQLite, and can diff later runs against a saved baseline
 (or against the prompt as it existed at any git ref).
 
+![REGTEST terminal demo: saving a baseline, then comparing against main after a breaking change](assets/demo.gif)
+
 ## Install
 
 ```bash
