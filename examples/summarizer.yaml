@@ -12,7 +12,7 @@ tests:
       text: "The cat sat on the mat."
     assert:
       - type: contains
-        value: "cat"
+        value: "dog"
       - type: max_length
         value: 120
   - id: mentions-input
