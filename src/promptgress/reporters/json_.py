@@ -73,6 +73,7 @@ def comparison_to_dict(comparison: SuiteComparison) -> dict[str, Any]:
     return {
         "suite_name": comparison.suite_name,
         "baseline_run_id": comparison.baseline_run_id,
+        "baseline_ref": comparison.baseline_ref,
         "summary": {
             "regressed": comparison.regressed_count,
             "improved": comparison.improved_count,

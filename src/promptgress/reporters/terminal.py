@@ -72,9 +72,12 @@ def print_comparison_results(
     """
     console = console or Console()
 
-    table = Table(
-        title=(f"{comparison.suite_name} vs baseline run #{comparison.baseline_run_id}")
+    baseline_label = (
+        f"baseline {comparison.baseline_ref}"
+        if comparison.baseline_ref is not None
+        else f"baseline run #{comparison.baseline_run_id}"
     )
+    table = Table(title=f"{comparison.suite_name} vs {baseline_label}")
     table.add_column("Test")
     table.add_column("Baseline")
     table.add_column("Current")

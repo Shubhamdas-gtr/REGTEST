@@ -20,6 +20,7 @@ import typer
 from promptgress.cache import ResponseCache
 from promptgress.compare import compare_runs
 from promptgress.config import SuiteConfig, SuiteError, load_suite
+from promptgress.gitutil import GitError, find_repo_root, load_suite_at_ref
 from promptgress.providers.base import ProviderError
 from promptgress.providers.registry import available_providers
 from promptgress.reporters.html import render_comparison_html, render_run_html
@@ -33,7 +34,11 @@ from promptgress.reporters.terminal import (
     print_run_results,
 )
 from promptgress.runner import RunnerError, SuiteRunResult, run_suite
-from promptgress.store import ResultStore, stored_run_to_suite_run
+from promptgress.store import (
+    ResultStore,
+    stored_run_to_suite_run,
+    suite_run_to_stored_run,
+)
 
 app = typer.Typer(help="REGTEST: git-aware prompt regression testing for Python teams.")
 
@@ -113,11 +118,69 @@ def _execute_run(
     return 0 if result.all_passed else 1
 
 
+def _execute_compare_against(
+    suite: SuiteConfig,
+    suite_path: Path,
+    max_concurrency: int,
+    against_ref: str,
+) -> int:
+    """Diff the current suite against itself as of a git ref.
+
+    The baseline side is executed fresh from the ref's suite/prompt
+    (never cached, never saved); the current side runs as normal.
+    """
+    try:
+        repo_root = find_repo_root(suite_path.parent)
+        try:
+            suite_rel = suite_path.resolve().relative_to(repo_root.resolve())
+        except ValueError as exc:
+            raise GitError(
+                f"suite file {suite_path} is outside the git repository at {repo_root}"
+            ) from exc
+        baseline_suite, baseline_template = load_suite_at_ref(
+            against_ref, suite_rel, repo_dir=repo_root
+        )
+    except (GitError, SuiteError) as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        return 2
+
+    # Run the old suite with its prompt inlined (read at the ref),
+    # so prompt resolution cannot accidentally read working-tree files.
+    baseline_for_run = baseline_suite.model_copy(
+        update={"prompt": baseline_template, "prompt_file": None}
+    )
+    baseline_run, exit_code = _run_loaded_suite(
+        baseline_for_run, suite_path, max_concurrency
+    )
+    if baseline_run is None:
+        return exit_code
+    baseline = suite_run_to_stored_run(baseline_run, git_ref=against_ref)
+
+    current, exit_code = _run_loaded_suite(suite, suite_path, max_concurrency)
+    if current is None:
+        return exit_code
+
+    if current.prompt_hash != baseline.prompt_hash:
+        typer.echo(
+            f"Warning: prompt has changed since baseline ({against_ref}).",
+            err=True,
+        )
+
+    try:
+        comparison = compare_runs(current, baseline, baseline_ref=against_ref)
+    except ValueError as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        return 2
+    print_comparison_results(comparison)
+    return 1 if comparison.has_regressions else 0
+
+
 def _execute_compare(
     suite_path: Path,
     max_concurrency: int,
     *,
     db_path: Path,
+    against_ref: str | None = None,
 ) -> int:
     """Run a suite and diff it against its stored baseline.
 
@@ -134,6 +197,9 @@ def _execute_compare(
     except SuiteError as exc:
         typer.echo(f"Error: {exc}", err=True)
         return 2
+
+    if against_ref is not None:
+        return _execute_compare_against(suite, suite_path, max_concurrency, against_ref)
 
     if not db_path.is_file():
         typer.echo(
@@ -322,13 +388,24 @@ def compare(
             help="Where runs/baselines are stored (default: .regtest/regtest.db).",
         ),
     ] = Path(".regtest/regtest.db"),
+    against_ref: Annotated[
+        str | None,
+        typer.Option(
+            "--against",
+            help=(
+                "Compare against the suite as of this git ref "
+                "(branch, tag, or commit) instead of the stored baseline."
+            ),
+        ),
+    ] = None,
 ) -> None:
-    """Run a suite and diff it against its saved baseline."""
+    """Run a suite and diff it against its baseline (stored or at a ref)."""
     raise typer.Exit(
         _execute_compare(
             suite_path,
             max_concurrency,
             db_path=db_path,
+            against_ref=against_ref,
         )
     )
 

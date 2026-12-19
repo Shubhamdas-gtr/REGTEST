@@ -114,7 +114,11 @@ def render_comparison_html(comparison: SuiteComparison) -> str:
     """Render a baseline comparison as a standalone HTML document."""
     body: list[str] = [
         f"<h1>Baseline comparison: {escape(comparison.suite_name)}</h1>",
-        f"<p>Baseline run: #{comparison.baseline_run_id}</p>",
+        (
+            f"<p>Baseline ref: {escape(comparison.baseline_ref)}</p>"
+            if comparison.baseline_ref is not None
+            else f"<p>Baseline run: #{comparison.baseline_run_id}</p>"
+        ),
         "<h2>Summary</h2>",
         "<ul>",
         f"<li>Regressed: {comparison.regressed_count}</li>",

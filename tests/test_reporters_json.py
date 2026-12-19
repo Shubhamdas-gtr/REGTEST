@@ -179,6 +179,7 @@ def test_comparison_to_dict_structure() -> None:
     assert comparison_to_dict(make_comparison()) == {
         "suite_name": "summarizer",
         "baseline_run_id": 7,
+        "baseline_ref": None,
         "summary": {
             "regressed": 1,
             "improved": 0,

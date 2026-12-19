@@ -78,7 +78,11 @@ def render_comparison_markdown(comparison: SuiteComparison) -> str:
     lines: list[str] = [
         f"# Baseline comparison: {_cell(comparison.suite_name)}",
         "",
-        f"- Baseline run: #{comparison.baseline_run_id}",
+        (
+            f"- Baseline ref: {_cell(comparison.baseline_ref)}"
+            if comparison.baseline_ref is not None
+            else f"- Baseline run: #{comparison.baseline_run_id}"
+        ),
         "",
         "## Summary",
         "",

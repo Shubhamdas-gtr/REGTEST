@@ -136,16 +136,26 @@ def load_suite(path: str | Path) -> SuiteConfig:
     except OSError as exc:
         raise SuiteError(f"Could not read suite file {suite_path}: {exc}") from exc
 
+    return parse_suite_text(text, suite_path)
+
+
+def parse_suite_text(text: str, source: str | Path) -> SuiteConfig:
+    """Parse and validate suite YAML text already loaded into memory.
+
+    ``source`` is a human-readable origin (a filesystem path, or
+    ``"<path> at <ref>"`` for git lookups) used in error messages.
+    Raises SuiteError with the same field-level detail as load_suite.
+    """
     try:
         data = yaml.safe_load(text)
     except yaml.YAMLError as exc:
-        raise SuiteError(f"Invalid YAML in {suite_path}: {exc}") from exc
+        raise SuiteError(f"Invalid YAML in {source}: {exc}") from exc
 
     if data is None:
-        raise SuiteError(f"Suite file is empty: {suite_path}")
+        raise SuiteError(f"Suite file is empty: {source}")
     if not isinstance(data, dict):
         raise SuiteError(
-            f"Suite file {suite_path} must contain a mapping at the top "
+            f"Suite file {source} must contain a mapping at the top "
             "level (keys like 'name:', 'provider:', 'prompt:', 'tests:')"
         )
 
@@ -157,6 +167,4 @@ def load_suite(path: str | Path) -> SuiteConfig:
             f"{error['msg']}"
             for error in exc.errors()
         ]
-        raise SuiteError(
-            f"Invalid suite in {suite_path}:\n" + "\n".join(lines)
-        ) from exc
+        raise SuiteError(f"Invalid suite in {source}:\n" + "\n".join(lines)) from exc

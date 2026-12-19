@@ -154,6 +154,62 @@ def stored_run_to_suite_run(stored: StoredRun) -> SuiteRunResult:
     )
 
 
+def suite_run_to_stored_run(
+    run: SuiteRunResult,
+    *,
+    run_id: int = 0,
+    is_baseline: bool = False,
+    git_ref: str | None = None,
+    created_at: str = "",
+) -> StoredRun:
+    """Convert an in-memory run into the stored-run shape (no I/O).
+
+    Used for ``compare --against``, where the baseline side is executed
+    fresh from a git ref and never saved: ``run_id`` stays 0 ("not a
+    database row") and ``git_ref`` records where it came from.
+    """
+    provider_name, sep, model = run.provider.partition("/")
+    if not sep or not provider_name or not model:
+        raise ValueError(
+            f"run.provider must look like '<provider>/<model>', got {run.provider!r}"
+        )
+    return StoredRun(
+        id=run_id,
+        suite_name=run.suite_name,
+        prompt_hash=run.prompt_hash,
+        provider=provider_name,
+        model=model,
+        git_ref=git_ref,
+        is_baseline=is_baseline,
+        created_at=created_at,
+        total_cost=run.total_cost,
+        total_latency_ms=sum(case.latency_ms for case in run.results),
+        results=[
+            StoredCaseResult(
+                test_id=case.test_id,
+                output=case.output,
+                passed=case.passed,
+                score=None,
+                latency_ms=case.latency_ms,
+                tokens_in=case.tokens_in,
+                tokens_out=case.tokens_out,
+                cached=case.cached,
+                assertions=[
+                    StoredAssertionResult(
+                        type=config.type,
+                        passed=result.passed,
+                        score=result.score,
+                        detail=result.detail,
+                    )
+                    for config, result in case.assertion_results
+                ],
+                cost=case.cost,
+            )
+            for case in run.results
+        ],
+    )
+
+
 class ResultStore:
     """Save and load suite runs in a local SQLite database file."""
 

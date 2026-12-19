@@ -37,11 +37,17 @@ class CaseComparison:
 
 @dataclass(frozen=True)
 class SuiteComparison:
-    """All per-case diffs for one suite, plus convenience counts."""
+    """All per-case diffs for one suite, plus convenience counts.
+
+    ``baseline_run_id`` identifies a stored baseline run; for
+    ``compare --against`` the baseline is a git ref instead, carried
+    in ``baseline_ref`` (and ``baseline_run_id`` is then 0).
+    """
 
     suite_name: str
     baseline_run_id: int
     comparisons: list[CaseComparison]
+    baseline_ref: str | None = None
 
     def count(self, status: ComparisonStatus) -> int:
         """Return how many cases have the given status."""
@@ -105,12 +111,21 @@ def _classify(baseline: StoredCaseResult, current: TestCaseResult) -> Comparison
     return "unchanged"
 
 
-def compare_runs(current: SuiteRunResult, baseline: StoredRun) -> SuiteComparison:
-    """Compare a current run against a stored baseline run, by test id.
+def compare_runs(
+    current: SuiteRunResult,
+    baseline: StoredRun,
+    *,
+    baseline_ref: str | None = None,
+) -> SuiteComparison:
+    """Compare a current run against a baseline run, by test id.
 
     Args:
         current: The run just executed.
-        baseline: A previously stored run of the same suite.
+        baseline: The baseline run of the same suite — either loaded
+            from the store or freshly executed from a git ref.
+        baseline_ref: Label for a git-ref baseline (``--against``);
+            stored-baseline comparisons leave this as None and
+            identify the baseline by ``baseline.id`` instead.
 
     Returns:
         Per-case comparisons: current cases in suite order first
@@ -171,4 +186,5 @@ def compare_runs(current: SuiteRunResult, baseline: StoredRun) -> SuiteCompariso
         suite_name=current.suite_name,
         baseline_run_id=baseline.id,
         comparisons=comparisons,
+        baseline_ref=baseline_ref,
     )
