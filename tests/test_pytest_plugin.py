@@ -51,7 +51,7 @@ def test_regtest_suite_and_provider_fixtures(
         """
     )
 
-    result = pytester.runpytest()
+    result = pytester.runpytest_subprocess()
 
     result.assert_outcomes(passed=1)
 
@@ -66,7 +66,7 @@ def test_regtest_suite_without_param_is_usage_error(
         """
     )
 
-    result = pytester.runpytest()
+    result = pytester.runpytest_subprocess()
 
     result.assert_outcomes(errors=1)
     result.stdout.fnmatch_lines(["*indirect*"])
@@ -84,7 +84,7 @@ def test_regtest_store_fixture_uses_option(
         """
     )
 
-    result = pytester.runpytest("--regtest-db-path", str(db_path))
+    result = pytester.runpytest_subprocess("--regtest-db-path", str(db_path))
 
     result.assert_outcomes(passed=1)
     assert db_path.is_file()
@@ -101,12 +101,12 @@ def test_regtest_store_fixture_defaults_to_dot_regtest(
         """
     )
 
-    result = pytester.runpytest()
+    result = pytester.runpytest_subprocess()
 
     result.assert_outcomes(passed=1)
 
 
 def test_plugin_registers_cli_option(pytester: pytest.Pytester) -> None:
-    result = pytester.runpytest("--help")
+    result = pytester.runpytest_subprocess("--help")
 
     result.stdout.fnmatch_lines(["*--regtest-db-path*"])

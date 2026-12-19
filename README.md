@@ -5,11 +5,13 @@ run one command, see exactly what got better or worse.
 
 ![REGTEST terminal demo: saving a baseline, then comparing against main after a breaking change](docs/assets/demo.gif)
 
-> Status: **M5 (Ship) complete — `promptgress 0.1.0` is published on
-> PyPI** and released on GitHub. Everything in M4 plus CI (lint +
-> Python 3.10/3.12/3.14 test matrix) and trusted publishing via
-> GitHub Actions. Git-aware `--against`, a PR-comment Action, pytest
-> plugin, and docs site arrive in M6.
+> Status: **M6 (Polish) code complete** — git-aware
+> `compare --against <ref>`, a PR regression-comment workflow (dogfooded
+> on this repo), a pytest plugin, MkDocs documentation, and a terminal
+> demo GIF. The next release (`0.2.0`) ships these features and
+> refreshes the PyPI page; until then PyPI serves `0.1.0` (M5) and this
+> README describes the upcoming release. Docs:
+> https://shubhamdas-gtr.github.io/REGTEST/
 
 ## Install
 
@@ -28,6 +30,8 @@ regtest run suite.yaml
 # Save the current run as the suite's baseline, then compare later runs:
 .\.venv\Scripts\regtest run examples\summarizer.yaml --save-baseline
 .\.venv\Scripts\regtest compare examples\summarizer.yaml
+# Or compare against the suite as of a git ref (no baseline needed):
+.\.venv\Scripts\regtest compare examples\summarizer.yaml --against main
 
 # Render the latest saved run (or its baseline comparison) as a report:
 .\.venv\Scripts\regtest report

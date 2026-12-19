@@ -16,15 +16,18 @@ Example::
         ...
 """
 
+from __future__ import annotations
+
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
-from promptgress.config import SuiteConfig, load_suite
-from promptgress.providers.base import Provider
-from promptgress.providers.registry import get_provider
-from promptgress.store import ResultStore
+if TYPE_CHECKING:
+    # Deferred: importing REGTEST submodules at plugin load would slow
+    # every pytest startup (and pre-import the package before coverage).
+    from promptgress.config import SuiteConfig
+    from promptgress.providers.base import Provider
 
 _DEFAULT_DB_PATH = Path(".regtest/regtest.db")
 
@@ -58,12 +61,16 @@ def regtest_suite(request: pytest.FixtureRequest) -> SuiteConfig:
             "path, e.g. @pytest.mark.parametrize('regtest_suite', "
             "['suite.yaml'], indirect=True)"
         )
+    from promptgress.config import load_suite
+
     return load_suite(path)
 
 
 @pytest.fixture
 def regtest_provider(regtest_suite: SuiteConfig) -> Provider:
     """Return the provider instance for the parametrized suite."""
+    from promptgress.providers.registry import get_provider
+
     return get_provider(regtest_suite)
 
 
@@ -74,6 +81,8 @@ def regtest_store(request: pytest.FixtureRequest) -> Any:
     Path comes from --regtest-db-path when given, else the default
     .regtest/regtest.db relative to the current working directory.
     """
+    from promptgress.store import ResultStore
+
     option = request.config.getoption("--regtest-db-path")
     db_path = Path(option) if option else _DEFAULT_DB_PATH
     store = ResultStore(db_path)
