@@ -51,6 +51,9 @@ dev = [
 regtest = "promptgress.cli:app"
 promptgress = "promptgress.cli:app"
 
+[project.entry-points.pytest11]
+regtest = "promptgress.pytest_plugin"
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/promptgress"]
 
