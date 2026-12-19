@@ -16,6 +16,7 @@ from typing import Annotated
 
 import typer
 
+from promptgress.cache import ResponseCache
 from promptgress.compare import compare_runs
 from promptgress.config import SuiteConfig, SuiteError, load_suite
 from promptgress.providers.base import ProviderError
@@ -31,7 +32,11 @@ app = typer.Typer(help="REGTEST: git-aware prompt regression testing for Python 
 
 
 def _run_loaded_suite(
-    suite: SuiteConfig, suite_path: Path, max_concurrency: int
+    suite: SuiteConfig,
+    suite_path: Path,
+    max_concurrency: int,
+    *,
+    cache: ResponseCache | None = None,
 ) -> tuple[SuiteRunResult | None, int]:
     """Run an already-loaded suite; return (result, 0) or (None, exit code)."""
     try:
@@ -40,6 +45,7 @@ def _run_loaded_suite(
                 suite,
                 suite_dir=suite_path.parent,
                 max_concurrency=max_concurrency,
+                cache=cache,
             )
         )
     except RunnerError as exc:
@@ -71,12 +77,16 @@ def _execute_run(
         typer.echo(f"Error: {exc}", err=True)
         return 2
 
-    result, exit_code = _run_loaded_suite(suite, suite_path, max_concurrency)
-    if result is None:
-        return exit_code
-
     try:
         with ResultStore(db_path) as store:
+            result, exit_code = _run_loaded_suite(
+                suite,
+                suite_path,
+                max_concurrency,
+                cache=ResponseCache(store),
+            )
+            if result is None:
+                return exit_code
             run_id = store.save_run(result, is_baseline=save_baseline)
     except (OSError, sqlite3.Error) as exc:
         typer.echo(f"Error: Failed to save run to {db_path}: {exc}", err=True)

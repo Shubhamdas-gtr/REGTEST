@@ -237,6 +237,25 @@ class ResultStore:
                     )
         return run_id
 
+    def get_cached_response(self, key: str) -> str | None:
+        """Return the cached response text for ``key``, or None on a miss."""
+        row = self._conn.execute(
+            "SELECT response FROM cache WHERE key = ?", (key,)
+        ).fetchone()
+        return str(row["response"]) if row is not None else None
+
+    def put_cached_response(self, key: str, response: str) -> None:
+        """Store (or replace) the cached response text for ``key``."""
+        created_at = datetime.now(timezone.utc).isoformat()
+        with self._conn:
+            self._conn.execute(
+                """
+                INSERT OR REPLACE INTO cache (key, response, created_at)
+                VALUES (?, ?, ?)
+                """,
+                (key, response, created_at),
+            )
+
     def get_run(self, run_id: int) -> StoredRun | None:
         """Load one run by id, or return None if it does not exist."""
         row = self._conn.execute(

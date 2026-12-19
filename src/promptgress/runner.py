@@ -9,6 +9,7 @@ from typing import Any
 
 from promptgress.assertions.base import AssertionResult
 from promptgress.assertions.registry import run_assertion
+from promptgress.cache import ResponseCache, cache_key
 from promptgress.config import AssertionConfig, SuiteConfig, TestCaseConfig
 from promptgress.providers.base import Provider
 from promptgress.providers.registry import get_provider
@@ -131,20 +132,35 @@ def render_prompt(template: str, variables: Mapping[str, Any]) -> str:
 
 
 async def run_test_case(
-    test_case: TestCaseConfig, provider: Provider, prompt_template: str
+    test_case: TestCaseConfig,
+    provider: Provider,
+    prompt_template: str,
+    *,
+    cache: ResponseCache | None = None,
 ) -> TestCaseResult:
     """Run one test case: render, call provider, run all its assertions.
 
     Assertions run sequentially in suite order (they are cheap/local;
     llm_judge in M4 is the only one doing model I/O). The case passes
-    only if every assertion passes.
+    only if every assertion passes. When ``cache`` is given, an
+    identical earlier request (same rendered prompt + provider/model/
+    params) is reused without calling the provider again.
 
     Raises:
         RunnerError: Missing variable or unknown assertion type.
         ProviderError: Propagated unchanged from the provider call.
     """
     rendered = render_prompt(prompt_template, test_case.vars)
-    response = await provider.complete(rendered)
+
+    cached = False
+    key = cache_key(prompt=rendered, provider=provider) if cache else None
+    response = cache.get(key) if cache is not None and key is not None else None
+    if response is not None:
+        cached = True
+    else:
+        response = await provider.complete(rendered)
+        if cache is not None and key is not None:
+            cache.put(key, response)
 
     assertion_results: list[tuple[AssertionConfig, AssertionResult]] = []
     for config in test_case.assert_:
@@ -162,6 +178,7 @@ async def run_test_case(
         latency_ms=response.latency_ms,
         tokens_in=response.tokens_in,
         tokens_out=response.tokens_out,
+        cached=cached,
     )
 
 
@@ -171,6 +188,7 @@ async def run_suite(
     *,
     suite_dir: Path,
     max_concurrency: int = 5,
+    cache: ResponseCache | None = None,
 ) -> SuiteRunResult:
     """Run every test case in a suite with bounded concurrency.
 
@@ -186,6 +204,8 @@ async def run_suite(
             registry when omitted.
         suite_dir: Directory containing the suite YAML (for ``prompt_file``).
         max_concurrency: Maximum simultaneous provider calls.
+        cache: Optional response cache, shared across cases (identical
+            cases in one suite therefore call the provider only once).
 
     Returns:
         All case results in suite order.
@@ -204,7 +224,9 @@ async def run_suite(
 
     async def run_one(test_case: TestCaseConfig) -> TestCaseResult:
         async with semaphore:
-            return await run_test_case(test_case, actual_provider, prompt_template)
+            return await run_test_case(
+                test_case, actual_provider, prompt_template, cache=cache
+            )
 
     results = await asyncio.gather(*(run_one(test_case) for test_case in suite.tests))
     return SuiteRunResult(

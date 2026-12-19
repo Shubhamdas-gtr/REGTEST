@@ -130,4 +130,7 @@ def test_provider_failure_saves_nothing(tmp_path: Path) -> None:
     )
 
     assert result.exit_code == 3, result.output
-    assert not db_path.exists()
+    # The DB file may exist (opened for the cache) but no run was saved.
+    if db_path.exists():
+        with ResultStore(db_path) as store:
+            assert store.get_latest_run("summarizer") is None
