@@ -22,9 +22,12 @@ from promptgress.compare import compare_runs
 from promptgress.config import SuiteConfig, SuiteError, load_suite
 from promptgress.providers.base import ProviderError
 from promptgress.providers.registry import available_providers
-from promptgress.reporters.html import render_run_html
-from promptgress.reporters.json_ import render_run_json
-from promptgress.reporters.markdown import render_run_markdown
+from promptgress.reporters.html import render_comparison_html, render_run_html
+from promptgress.reporters.json_ import render_comparison_json, render_run_json
+from promptgress.reporters.markdown import (
+    render_comparison_markdown,
+    render_run_markdown,
+)
 from promptgress.reporters.terminal import (
     print_comparison_results,
     print_run_results,
@@ -175,11 +178,14 @@ def _execute_report(
     *,
     db_path: Path,
     output: Path | None,
+    compare_report: bool = False,
 ) -> int:
-    """Render the latest saved run (any suite) in the requested format.
+    """Render the latest saved run — or its baseline comparison.
 
     Reporting is read-only and never gates: a latest run whose
-    assertions failed still reports successfully with exit 0.
+    assertions (or regressions) failed still reports with exit 0.
+    With ``compare_report``, the latest run must be distinct from
+    the suite's baseline run; otherwise there is nothing to diff.
     """
     if not db_path.is_file():
         typer.echo(
@@ -189,9 +195,12 @@ def _execute_report(
         )
         return 2
 
+    baseline = None
     try:
         with ResultStore(db_path) as store:
             latest = store.get_latest_run_overall()
+            if latest is not None and compare_report:
+                baseline = store.get_baseline_run(latest.suite_name)
     except (OSError, sqlite3.Error) as exc:
         typer.echo(f"Error: Failed to read runs from {db_path}: {exc}", err=True)
         return 3
@@ -204,13 +213,43 @@ def _execute_report(
         )
         return 2
 
-    run = stored_run_to_suite_run(latest)
-    if report_format is ReportFormat.JSON:
-        text = render_run_json(run)
-    elif report_format is ReportFormat.HTML:
-        text = render_run_html(run)
+    if compare_report:
+        if baseline is None:
+            typer.echo(
+                f"Error: No baseline found for suite {latest.suite_name!r} "
+                f"in {db_path}. Run 'regtest run ... --save-baseline' first.",
+                err=True,
+            )
+            return 2
+        if latest.id == baseline.id:
+            typer.echo(
+                f"Error: Latest run #{latest.id} is the baseline itself; "
+                "run the suite again (without --save-baseline) first.",
+                err=True,
+            )
+            return 2
+
+        current = stored_run_to_suite_run(latest)
+        if current.prompt_hash != baseline.prompt_hash:
+            typer.echo(
+                f"Warning: prompt has changed since baseline (run #{baseline.id}).",
+                err=True,
+            )
+        comparison = compare_runs(current, baseline)
+        if report_format is ReportFormat.JSON:
+            text = render_comparison_json(comparison)
+        elif report_format is ReportFormat.HTML:
+            text = render_comparison_html(comparison)
+        else:
+            text = render_comparison_markdown(comparison)
     else:
-        text = render_run_markdown(run)
+        run = stored_run_to_suite_run(latest)
+        if report_format is ReportFormat.JSON:
+            text = render_run_json(run)
+        elif report_format is ReportFormat.HTML:
+            text = render_run_html(run)
+        else:
+            text = render_run_markdown(run)
 
     if output is None:
         typer.echo(text, nl=False)
@@ -317,9 +356,23 @@ def report(
             help="Write the report to this file instead of stdout.",
         ),
     ] = None,
+    compare: Annotated[
+        bool,
+        typer.Option(
+            "--compare",
+            help="Render latest run vs its suite's baseline instead of the run.",
+        ),
+    ] = False,
 ) -> None:
-    """Render the latest saved run in the requested format."""
-    raise typer.Exit(_execute_report(report_format, db_path=db_path, output=output))
+    """Render the latest saved run (or its baseline comparison)."""
+    raise typer.Exit(
+        _execute_report(
+            report_format,
+            db_path=db_path,
+            output=output,
+            compare_report=compare,
+        )
+    )
 
 
 @app.command()
