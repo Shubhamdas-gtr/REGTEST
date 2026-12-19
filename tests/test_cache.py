@@ -114,6 +114,7 @@ async def test_runner_serves_seeded_cache_without_calling_provider(
     assert result.cached is True
     assert result.passed is True
     assert result.latency_ms == 0.0
+    assert result.cost == 0.0
 
 
 @pytest.mark.asyncio

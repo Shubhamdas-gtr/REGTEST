@@ -93,6 +93,7 @@ class OllamaProvider(Provider):
             latency_ms=_latency_ms(data, elapsed_ms),
             tokens_in=_optional_int(data.get("prompt_eval_count")),
             tokens_out=_optional_int(data.get("eval_count")),
+            cost=0.0,  # local inference: no per-token API charge
         )
 
 

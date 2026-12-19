@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS results (
     latency_ms REAL NOT NULL,
     tokens_in INTEGER,
     tokens_out INTEGER,
+    cost REAL,
     cached INTEGER NOT NULL DEFAULT 0 CHECK (cached IN (0, 1))
 );
 
@@ -95,6 +96,7 @@ class StoredCaseResult:
     tokens_out: int | None
     cached: bool
     assertions: list[StoredAssertionResult] = field(default_factory=list)
+    cost: float | None = None
 
 
 @dataclass(frozen=True)
@@ -144,6 +146,7 @@ def stored_run_to_suite_run(stored: StoredRun) -> SuiteRunResult:
                 latency_ms=case.latency_ms,
                 tokens_in=case.tokens_in,
                 tokens_out=case.tokens_out,
+                cost=case.cost,
                 cached=case.cached,
             )
             for case in stored.results
@@ -162,7 +165,16 @@ class ResultStore:
         self._conn.row_factory = sqlite3.Row
         self._conn.execute("PRAGMA foreign_keys = ON")
         self._conn.executescript(_SCHEMA)
+        self._add_cost_column_if_missing()
         self._conn.commit()
+
+    def _add_cost_column_if_missing(self) -> None:
+        """Migrate pre-cost databases: add results.cost when absent."""
+        columns = {
+            str(row["name"]) for row in self._conn.execute("PRAGMA table_info(results)")
+        }
+        if columns and "cost" not in columns:
+            self._conn.execute("ALTER TABLE results ADD COLUMN cost REAL")
 
     def close(self) -> None:
         """Close the underlying database connection."""
@@ -195,7 +207,8 @@ class ResultStore:
                 Defaults to ``run.prompt_hash`` (set by the runner).
             is_baseline: Mark this run as the suite's baseline.
             git_ref: Git ref the run belongs to, when known (M6).
-            total_cost: Total provider cost, when the provider reports it.
+            total_cost: Total provider cost override. When omitted, the
+                run's summed case costs are used (None if any is unknown).
         """
         provider_name, sep, model = run.provider.partition("/")
         if not sep or not provider_name or not model:
@@ -214,6 +227,7 @@ class ResultStore:
 
         created_at = datetime.now(timezone.utc).isoformat()
         total_latency_ms = sum(case.latency_ms for case in run.results)
+        effective_total_cost = total_cost if total_cost is not None else run.total_cost
 
         with self._conn:  # commits on success, rolls back on exception
             cursor = self._conn.execute(
@@ -231,7 +245,7 @@ class ResultStore:
                     git_ref,
                     int(is_baseline),
                     created_at,
-                    total_cost,
+                    effective_total_cost,
                     total_latency_ms,
                 ),
             )
@@ -242,8 +256,8 @@ class ResultStore:
                     """
                     INSERT INTO results (
                         run_id, test_id, output, passed, score, latency_ms,
-                        tokens_in, tokens_out, cached
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        tokens_in, tokens_out, cost, cached
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         run_id,
@@ -254,6 +268,7 @@ class ResultStore:
                         case.latency_ms,
                         case.tokens_in,
                         case.tokens_out,
+                        case.cost,
                         int(case.cached),
                     ),
                 )
@@ -380,4 +395,5 @@ class ResultStore:
             tokens_out=row["tokens_out"],
             cached=bool(row["cached"]),
             assertions=assertions,
+            cost=float(row["cost"]) if row["cost"] is not None else None,
         )

@@ -55,7 +55,8 @@ class ResponseCache:
         text = self._store.get_cached_response(key)
         if text is None:
             return None
-        return ProviderResponse(text=text, latency_ms=0.0)
+        # A cache hit makes no provider call, so it costs nothing now.
+        return ProviderResponse(text=text, latency_ms=0.0, cost=0.0)
 
     def put(self, key: str, response: ProviderResponse) -> None:
         """Store ``response``'s text under ``key`` (replacing any old entry)."""

@@ -101,6 +101,7 @@ async def test_run_test_case_end_to_end_with_mock() -> None:
     assert result.output == "Summarize: The cat sat."
     assert result.passed is True
     assert result.latency_ms == 0.0
+    assert result.cost == 0.0
     assert result.tokens_in is None
     assert result.cached is False
     assert len(result.assertion_results) == 1

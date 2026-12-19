@@ -54,6 +54,7 @@ async def test_complete_posts_generate_request_and_parses_response() -> None:
     assert response.latency_ms == 5.0
     assert response.tokens_in == 11
     assert response.tokens_out == 18
+    assert response.cost == 0.0
 
 
 @pytest.mark.asyncio

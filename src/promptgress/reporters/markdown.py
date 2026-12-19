@@ -19,6 +19,10 @@ def _cell(value: object) -> str:
     return text.replace("\r\n", " ").replace("\n", " ").replace("\r", " ")
 
 
+def _format_cost(cost: float | None) -> str:
+    return "unknown" if cost is None else f"${cost:.4f}"
+
+
 def _pass_fail(passed: bool | None) -> str:
     if passed is None:
         return "-"
@@ -40,6 +44,7 @@ def render_run_markdown(run: SuiteRunResult) -> str:
         f"- Failed: {run.failed_count}",
         f"- All passed: {'yes' if run.all_passed else 'no'}",
         f"- Total latency: {sum(case.latency_ms for case in run.results):.1f} ms",
+        f"- Total cost: {_format_cost(run.total_cost)}",
         "",
         "## Results",
         "",

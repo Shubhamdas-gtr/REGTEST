@@ -41,6 +41,7 @@ class TestCaseResult:
     latency_ms: float
     tokens_in: int | None = None
     tokens_out: int | None = None
+    cost: float | None = None
     cached: bool = False
 
 
@@ -72,6 +73,17 @@ class SuiteRunResult:
     def all_passed(self) -> bool:
         """True when every test case passed (what exit code 0 hinges on)."""
         return self.failed_count == 0
+
+    @property
+    def total_cost(self) -> float | None:
+        """Summed case costs, or None if any case cost is unknown.
+
+        A partial sum would understate the true total, so unknown
+        propagates instead of being silently treated as zero.
+        """
+        if any(case.cost is None for case in self.results):
+            return None
+        return sum(case.cost for case in self.results if case.cost is not None)
 
 
 def hash_prompt(prompt_template: str) -> str:
@@ -178,6 +190,7 @@ async def run_test_case(
         latency_ms=response.latency_ms,
         tokens_in=response.tokens_in,
         tokens_out=response.tokens_out,
+        cost=response.cost,
         cached=cached,
     )
 

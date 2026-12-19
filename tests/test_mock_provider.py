@@ -16,6 +16,7 @@ async def test_echo_returns_prompt_verbatim() -> None:
     assert response.latency_ms == 0.0
     assert response.tokens_in is None
     assert response.tokens_out is None
+    assert response.cost == 0.0
 
 
 @pytest.mark.asyncio
@@ -25,7 +26,7 @@ async def test_same_prompt_same_response_every_time() -> None:
     first = await provider.complete("hello")
     second = await provider.complete("hello")
 
-    assert first == second == ProviderResponse(text="hello", latency_ms=0.0)
+    assert first == second == ProviderResponse(text="hello", latency_ms=0.0, cost=0.0)
 
 
 @pytest.mark.asyncio

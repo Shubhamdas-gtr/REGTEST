@@ -13,5 +13,5 @@ class MockProvider(Provider):
     """
 
     async def complete(self, prompt: str) -> ProviderResponse:
-        """Echo ``prompt`` back verbatim with zero latency, unknown tokens."""
-        return ProviderResponse(text=prompt, latency_ms=0.0)
+        """Echo ``prompt`` back verbatim: zero latency/cost, unknown tokens."""
+        return ProviderResponse(text=prompt, latency_ms=0.0, cost=0.0)

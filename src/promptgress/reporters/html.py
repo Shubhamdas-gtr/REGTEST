@@ -46,6 +46,10 @@ def _document(title: str, body_lines: list[str]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _format_cost(cost: float | None) -> str:
+    return "unknown" if cost is None else f"${cost:.4f}"
+
+
 def _pass_fail_cell(passed: bool | None) -> str:
     """Return a complete PASS/FAIL (or plain '-') table cell."""
     if passed is None:
@@ -67,6 +71,7 @@ def render_run_html(run: SuiteRunResult) -> str:
         f"<li>Failed: {run.failed_count}</li>",
         f"<li>All passed: {'yes' if run.all_passed else 'no'}</li>",
         f"<li>Total latency: {sum(c.latency_ms for c in run.results):.1f} ms</li>",
+        f"<li>Total cost: {_format_cost(run.total_cost)}</li>",
         "</ul>",
         "<h2>Results</h2>",
         "<table>",

@@ -34,6 +34,7 @@ def make_run() -> SuiteRunResult:
                 latency_ms=1.5,
                 tokens_in=10,
                 tokens_out=3,
+                cost=0.5,
                 cached=False,
             ),
             CaseResult(
@@ -53,6 +54,7 @@ def make_run() -> SuiteRunResult:
                 latency_ms=2.5,
                 tokens_in=10,
                 tokens_out=None,
+                cost=0.25,
                 cached=True,
             ),
         ],
@@ -70,6 +72,7 @@ def test_run_to_dict_structure() -> None:
             "failed": 1,
             "all_passed": False,
             "total_latency_ms": 4.0,
+            "total_cost": 0.75,
         },
         "results": [
             {
@@ -79,6 +82,7 @@ def test_run_to_dict_structure() -> None:
                 "latency_ms": 1.5,
                 "tokens_in": 10,
                 "tokens_out": 3,
+                "cost": 0.5,
                 "cached": False,
                 "assertions": [
                     {
@@ -96,6 +100,7 @@ def test_run_to_dict_structure() -> None:
                 "latency_ms": 2.5,
                 "tokens_in": 10,
                 "tokens_out": None,
+                "cost": 0.25,
                 "cached": True,
                 "assertions": [
                     {
@@ -131,6 +136,7 @@ def test_empty_run_renders_zero_summary() -> None:
         "failed": 0,
         "all_passed": True,
         "total_latency_ms": 0.0,
+        "total_cost": 0.0,
     }
     assert data["results"] == []
     assert data["prompt_hash"] == ""

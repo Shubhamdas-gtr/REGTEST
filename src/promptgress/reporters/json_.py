@@ -36,6 +36,7 @@ def run_to_dict(run: SuiteRunResult) -> dict[str, Any]:
             "failed": run.failed_count,
             "all_passed": run.all_passed,
             "total_latency_ms": sum(case.latency_ms for case in run.results),
+            "total_cost": run.total_cost,
         },
         "results": [
             {
@@ -45,6 +46,7 @@ def run_to_dict(run: SuiteRunResult) -> dict[str, Any]:
                 "latency_ms": case.latency_ms,
                 "tokens_in": case.tokens_in,
                 "tokens_out": case.tokens_out,
+                "cost": case.cost,
                 "cached": case.cached,
                 "assertions": [
                     {

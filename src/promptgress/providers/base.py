@@ -1,5 +1,6 @@
 """The Provider contract every adapter (mock, Ollama, ...) must satisfy."""
 
+import math
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Any
@@ -19,6 +20,10 @@ class ProviderResponse:
 
     ``tokens_in`` / ``tokens_out`` are ``None`` when a provider cannot
     report them (common for local models); callers must not assume 0.
+    ``cost`` is the provider-reported price in the provider's billing
+    currency (USD in this codebase), or ``None`` when unknown — a
+    total built from partial costs would be misleading, so callers
+    propagate ``None`` instead.
     Frozen so a response stored/cached later cannot be mutated by accident.
     """
 
@@ -26,6 +31,11 @@ class ProviderResponse:
     latency_ms: float
     tokens_in: int | None = None
     tokens_out: int | None = None
+    cost: float | None = None
+
+    def __post_init__(self) -> None:
+        if self.cost is not None and (not math.isfinite(self.cost) or self.cost < 0):
+            raise ValueError(f"cost must be finite and >= 0, got {self.cost!r}")
 
 
 class Provider(ABC):
