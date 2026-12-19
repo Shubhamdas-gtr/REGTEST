@@ -163,10 +163,15 @@ class ResultStore:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._conn: sqlite3.Connection = sqlite3.connect(self.db_path)
         self._conn.row_factory = sqlite3.Row
-        self._conn.execute("PRAGMA foreign_keys = ON")
-        self._conn.executescript(_SCHEMA)
-        self._add_cost_column_if_missing()
-        self._conn.commit()
+        try:
+            self._conn.execute("PRAGMA foreign_keys = ON")
+            self._conn.executescript(_SCHEMA)
+            self._add_cost_column_if_missing()
+            self._conn.commit()
+        except sqlite3.Error:
+            # Init failed (e.g. garbage DB file): don't leak the connection.
+            self._conn.close()
+            raise
 
     def _add_cost_column_if_missing(self) -> None:
         """Migrate pre-cost databases: add results.cost when absent."""
