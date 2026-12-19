@@ -17,9 +17,13 @@ htmlcov/
 dist/
 build/
 *.egg-info/
+site/
 
 # Secrets and editor files
 .env
 .idea/
 .vscode/
 .DS_Store
+
+# Personal learning notes (generated locally)
+explanations/

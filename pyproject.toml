@@ -39,6 +39,7 @@ Homepage = "https://github.com/Shubhamdas-gtr/REGTEST"
 Repository = "https://github.com/Shubhamdas-gtr/REGTEST"
 
 [project.optional-dependencies]
+docs = ["mkdocs-material"]
 similarity = ["sentence-transformers"]
 dev = [
     "pytest",

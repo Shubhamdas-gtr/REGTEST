@@ -1,0 +1,23 @@
+site_name: REGTEST
+site_description: Git-aware prompt regression testing for Python teams.
+site_url: https://shubhamdas-gtr.github.io/REGTEST/
+repo_url: https://github.com/Shubhamdas-gtr/REGTEST
+repo_name: Shubhamdas-gtr/REGTEST
+
+theme:
+  name: material
+  features:
+    - navigation.tabs
+    - content.code.copy
+
+markdown_extensions:
+  - attr_list
+  - tables
+  - pymdownx.highlight
+  - pymdownx.superfences
+
+nav:
+  - Home: index.md
+  - Usage: usage.md
+  - Architecture: architecture.md
+  - Development: development.md
