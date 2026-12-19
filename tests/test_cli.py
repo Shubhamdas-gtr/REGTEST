@@ -10,6 +10,12 @@ from promptgress.cli import app
 runner = CliRunner()
 
 
+@pytest.fixture(autouse=True)
+def _run_in_tmp_cwd(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # The CLI default DB path is relative to cwd; keep test DBs in tmp.
+    monkeypatch.chdir(tmp_path)
+
+
 def write_suite(tmp_path: Path, content: str) -> Path:
     suite = tmp_path / "suite.yaml"
     suite.write_text(content, encoding="utf-8")

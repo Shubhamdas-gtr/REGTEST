@@ -1,6 +1,7 @@
 """Runner: execute a suite (prompt -> provider -> assertions -> results)."""
 
 import asyncio
+import hashlib
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -49,6 +50,7 @@ class SuiteRunResult:
     suite_name: str
     provider: str
     results: list[TestCaseResult]
+    prompt_hash: str = ""
 
     @property
     def total(self) -> int:
@@ -69,6 +71,15 @@ class SuiteRunResult:
     def all_passed(self) -> bool:
         """True when every test case passed (what exit code 0 hinges on)."""
         return self.failed_count == 0
+
+
+def hash_prompt(prompt_template: str) -> str:
+    """Return the SHA-256 hex digest of a prompt template (UTF-8).
+
+    Stored with every run so later steps can tell whether a baseline
+    was produced by the same prompt text that just ran.
+    """
+    return hashlib.sha256(prompt_template.encode("utf-8")).hexdigest()
 
 
 def resolve_prompt(suite: SuiteConfig, suite_dir: Path) -> str:
@@ -200,4 +211,5 @@ async def run_suite(
         suite_name=suite.name,
         provider=suite.provider,
         results=list(results),
+        prompt_hash=hash_prompt(prompt_template),
     )

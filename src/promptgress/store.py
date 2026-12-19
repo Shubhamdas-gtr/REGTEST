@@ -139,7 +139,7 @@ class ResultStore:
         self,
         run: SuiteRunResult,
         *,
-        prompt_hash: str,
+        prompt_hash: str | None = None,
         is_baseline: bool = False,
         git_ref: str | None = None,
         total_cost: float | None = None,
@@ -153,6 +153,7 @@ class ResultStore:
         Args:
             run: The finished in-memory run to persist.
             prompt_hash: Hash of the prompt template that produced it.
+                Defaults to ``run.prompt_hash`` (set by the runner).
             is_baseline: Mark this run as the suite's baseline.
             git_ref: Git ref the run belongs to, when known (M6).
             total_cost: Total provider cost, when the provider reports it.
@@ -162,6 +163,14 @@ class ResultStore:
             raise ValueError(
                 "run.provider must look like '<provider>/<model>', "
                 f"got {run.provider!r}"
+            )
+        effective_prompt_hash = (
+            prompt_hash if prompt_hash is not None else run.prompt_hash
+        )
+        if not effective_prompt_hash:
+            raise ValueError(
+                "prompt_hash is required (pass it explicitly or use a "
+                "run produced by run_suite, which sets prompt_hash)"
             )
 
         created_at = datetime.now(timezone.utc).isoformat()
@@ -177,7 +186,7 @@ class ResultStore:
                 """,
                 (
                     run.suite_name,
-                    prompt_hash,
+                    effective_prompt_hash,
                     provider_name,
                     model,
                     git_ref,
