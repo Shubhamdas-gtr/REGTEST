@@ -7,9 +7,15 @@ stdlib ``json`` module on imports.
 import json
 from typing import Any
 
+from promptgress.compare import SuiteComparison
 from promptgress.runner import SuiteRunResult
 
-__all__ = ["render_run_json", "run_to_dict"]
+__all__ = [
+    "comparison_to_dict",
+    "render_comparison_json",
+    "render_run_json",
+    "run_to_dict",
+]
 
 
 def run_to_dict(run: SuiteRunResult) -> dict[str, Any]:
@@ -58,3 +64,37 @@ def run_to_dict(run: SuiteRunResult) -> dict[str, Any]:
 def render_run_json(run: SuiteRunResult, *, indent: int = 2) -> str:
     """Render a suite run as a JSON string ending with a newline."""
     return json.dumps(run_to_dict(run), indent=indent, ensure_ascii=False) + "\n"
+
+
+def comparison_to_dict(comparison: SuiteComparison) -> dict[str, Any]:
+    """Convert a baseline comparison into plain JSON-serializable data."""
+    return {
+        "suite_name": comparison.suite_name,
+        "baseline_run_id": comparison.baseline_run_id,
+        "summary": {
+            "regressed": comparison.regressed_count,
+            "improved": comparison.improved_count,
+            "changed": comparison.changed_count,
+            "unchanged": comparison.unchanged_count,
+            "added": comparison.added_count,
+            "removed": comparison.removed_count,
+            "has_regressions": comparison.has_regressions,
+        },
+        "comparisons": [
+            {
+                "test_id": case.test_id,
+                "status": case.status,
+                "baseline_passed": case.baseline_passed,
+                "current_passed": case.current_passed,
+                "baseline_output": case.baseline_output,
+                "current_output": case.current_output,
+            }
+            for case in comparison.comparisons
+        ],
+    }
+
+
+def render_comparison_json(comparison: SuiteComparison, *, indent: int = 2) -> str:
+    """Render a comparison as a JSON string ending with a newline."""
+    data = comparison_to_dict(comparison)
+    return json.dumps(data, indent=indent, ensure_ascii=False) + "\n"

@@ -3,8 +3,14 @@
 import json
 
 from promptgress.assertions.base import AssertionResult
+from promptgress.compare import CaseComparison, SuiteComparison
 from promptgress.config import AssertionConfig
-from promptgress.reporters.json_ import render_run_json, run_to_dict
+from promptgress.reporters.json_ import (
+    comparison_to_dict,
+    render_comparison_json,
+    render_run_json,
+    run_to_dict,
+)
 from promptgress.runner import SuiteRunResult
 from promptgress.runner import TestCaseResult as CaseResult
 
@@ -128,3 +134,105 @@ def test_empty_run_renders_zero_summary() -> None:
     }
     assert data["results"] == []
     assert data["prompt_hash"] == ""
+
+
+def make_comparison() -> SuiteComparison:
+    return SuiteComparison(
+        suite_name="summarizer",
+        baseline_run_id=7,
+        comparisons=[
+            CaseComparison(
+                test_id="regressed",
+                status="regressed",
+                baseline_passed=True,
+                current_passed=False,
+                baseline_output="héllo old",
+                current_output="new",
+            ),
+            CaseComparison(
+                test_id="added",
+                status="added",
+                baseline_passed=None,
+                current_passed=True,
+                baseline_output=None,
+                current_output="brand new",
+            ),
+            CaseComparison(
+                test_id="gone",
+                status="removed",
+                baseline_passed=False,
+                current_passed=None,
+                baseline_output="old",
+                current_output=None,
+            ),
+        ],
+    )
+
+
+def test_comparison_to_dict_structure() -> None:
+    assert comparison_to_dict(make_comparison()) == {
+        "suite_name": "summarizer",
+        "baseline_run_id": 7,
+        "summary": {
+            "regressed": 1,
+            "improved": 0,
+            "changed": 0,
+            "unchanged": 0,
+            "added": 1,
+            "removed": 1,
+            "has_regressions": True,
+        },
+        "comparisons": [
+            {
+                "test_id": "regressed",
+                "status": "regressed",
+                "baseline_passed": True,
+                "current_passed": False,
+                "baseline_output": "héllo old",
+                "current_output": "new",
+            },
+            {
+                "test_id": "added",
+                "status": "added",
+                "baseline_passed": None,
+                "current_passed": True,
+                "baseline_output": None,
+                "current_output": "brand new",
+            },
+            {
+                "test_id": "gone",
+                "status": "removed",
+                "baseline_passed": False,
+                "current_passed": None,
+                "baseline_output": "old",
+                "current_output": None,
+            },
+        ],
+    }
+
+
+def test_render_comparison_json_round_trips() -> None:
+    comparison = make_comparison()
+
+    rendered = render_comparison_json(comparison)
+
+    assert rendered.endswith("\n")
+    assert "héllo" in rendered
+    assert json.loads(rendered) == comparison_to_dict(comparison)
+
+
+def test_empty_comparison_renders_zero_summary() -> None:
+    empty = SuiteComparison(suite_name="s", baseline_run_id=1, comparisons=[])
+
+    data = comparison_to_dict(empty)
+
+    assert data["summary"] == {
+        "regressed": 0,
+        "improved": 0,
+        "changed": 0,
+        "unchanged": 0,
+        "added": 0,
+        "removed": 0,
+        "has_regressions": False,
+    }
+    assert data["comparisons"] == []
