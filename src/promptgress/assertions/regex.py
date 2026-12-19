@@ -4,12 +4,18 @@ import re
 
 from promptgress.assertions.base import Assertion, AssertionResult
 from promptgress.config import AssertionConfig
+from promptgress.providers.base import Provider
 
 
 class RegexAssertion(Assertion):
     """Pass if ``re.search(pattern, output)`` finds a match (case-sensitive)."""
 
-    async def check(self, output: str, config: AssertionConfig) -> AssertionResult:
+    async def check(
+        self,
+        output: str,
+        config: AssertionConfig,
+        provider: Provider | None = None,
+    ) -> AssertionResult:
         pattern = config.value
         if not isinstance(pattern, str) or not pattern:
             return AssertionResult(

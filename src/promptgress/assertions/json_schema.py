@@ -8,6 +8,7 @@ from jsonschema.validators import validator_for
 
 from promptgress.assertions.base import Assertion, AssertionResult
 from promptgress.config import AssertionConfig
+from promptgress.providers.base import Provider
 
 
 def _parse_output(output: str) -> tuple[Any, AssertionResult | None]:
@@ -23,7 +24,12 @@ def _parse_output(output: str) -> tuple[Any, AssertionResult | None]:
 class JsonValidAssertion(Assertion):
     """Pass if the output parses as JSON (any JSON value, not only objects)."""
 
-    async def check(self, output: str, config: AssertionConfig) -> AssertionResult:
+    async def check(
+        self,
+        output: str,
+        config: AssertionConfig,
+        provider: Provider | None = None,
+    ) -> AssertionResult:
         _, failure = _parse_output(output)
         if failure is not None:
             return failure
@@ -37,7 +43,12 @@ class JsonSchemaAssertion(Assertion):
     selected automatically from the schema's ``$schema`` key if present).
     """
 
-    async def check(self, output: str, config: AssertionConfig) -> AssertionResult:
+    async def check(
+        self,
+        output: str,
+        config: AssertionConfig,
+        provider: Provider | None = None,
+    ) -> AssertionResult:
         schema = config.schema_
         if not isinstance(schema, dict) or not schema:
             return AssertionResult(

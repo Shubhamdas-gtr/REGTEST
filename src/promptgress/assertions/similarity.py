@@ -12,6 +12,7 @@ from typing import Any
 
 from promptgress.assertions.base import Assertion, AssertionResult
 from promptgress.config import AssertionConfig
+from promptgress.providers.base import Provider
 
 #: Callable mapping texts to one embedding vector per text.
 Embedder = Callable[[list[str]], list[Sequence[float]]]
@@ -72,7 +73,12 @@ class SimilarityAssertion(Assertion):
     def __init__(self, embedder: Embedder | None = None) -> None:
         self._embedder: Embedder = embedder or _default_embedder
 
-    async def check(self, output: str, config: AssertionConfig) -> AssertionResult:
+    async def check(
+        self,
+        output: str,
+        config: AssertionConfig,
+        provider: Provider | None = None,
+    ) -> AssertionResult:
         expected = config.value
         if not isinstance(expected, str) or not expected:
             return AssertionResult(

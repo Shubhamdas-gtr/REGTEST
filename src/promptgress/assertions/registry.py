@@ -10,10 +10,12 @@ from collections.abc import Callable
 from promptgress.assertions.base import Assertion, AssertionResult
 from promptgress.assertions.contains import ContainsAssertion, NotContainsAssertion
 from promptgress.assertions.json_schema import JsonSchemaAssertion, JsonValidAssertion
+from promptgress.assertions.judge import LlmJudgeAssertion
 from promptgress.assertions.max_length import MaxLengthAssertion
 from promptgress.assertions.regex import RegexAssertion
 from promptgress.assertions.similarity import SimilarityAssertion
 from promptgress.config import AssertionConfig
+from promptgress.providers.base import Provider
 
 _ASSERTION_TYPES: dict[str, type[Assertion]] = {}
 
@@ -46,6 +48,7 @@ register_assertion("max_length")(MaxLengthAssertion)
 register_assertion("json_valid")(JsonValidAssertion)
 register_assertion("json_schema")(JsonSchemaAssertion)
 register_assertion("similarity")(SimilarityAssertion)
+register_assertion("llm_judge")(LlmJudgeAssertion)
 
 
 def available_assertions() -> tuple[str, ...]:
@@ -68,7 +71,15 @@ def get_assertion_class(name: str) -> type[Assertion]:
         ) from None
 
 
-async def run_assertion(output: str, config: AssertionConfig) -> AssertionResult:
-    """Run the assertion named by ``config.type`` on one output."""
+async def run_assertion(
+    output: str,
+    config: AssertionConfig,
+    provider: Provider | None = None,
+) -> AssertionResult:
+    """Run the assertion named by ``config.type`` on one output.
+
+    ``provider`` is passed through to assertions that need a model
+    (llm_judge); deterministic assertions ignore it.
+    """
     assertion_cls = get_assertion_class(config.type)
-    return await assertion_cls().check(output, config)
+    return await assertion_cls().check(output, config, provider=provider)

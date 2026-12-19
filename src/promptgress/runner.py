@@ -165,7 +165,7 @@ async def run_test_case(
     assertion_results: list[tuple[AssertionConfig, AssertionResult]] = []
     for config in test_case.assert_:
         try:
-            result = await run_assertion(response.text, config)
+            result = await run_assertion(response.text, config, provider=provider)
         except ValueError as exc:
             raise RunnerError(f"Test {test_case.id!r}: {exc}") from exc
         assertion_results.append((config, result))

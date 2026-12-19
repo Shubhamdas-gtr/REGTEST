@@ -2,6 +2,7 @@
 
 from promptgress.assertions.base import Assertion, AssertionResult
 from promptgress.config import AssertionConfig
+from promptgress.providers.base import Provider
 
 
 def _expected_value(config: AssertionConfig, name: str) -> str | None:
@@ -15,7 +16,12 @@ def _expected_value(config: AssertionConfig, name: str) -> str | None:
 class ContainsAssertion(Assertion):
     """Pass if the output contains the exact (case-sensitive) substring."""
 
-    async def check(self, output: str, config: AssertionConfig) -> AssertionResult:
+    async def check(
+        self,
+        output: str,
+        config: AssertionConfig,
+        provider: Provider | None = None,
+    ) -> AssertionResult:
         expected = _expected_value(config, "contains")
         if expected is None:
             return AssertionResult(
@@ -32,7 +38,12 @@ class ContainsAssertion(Assertion):
 class NotContainsAssertion(Assertion):
     """Pass if the output does NOT contain the exact substring."""
 
-    async def check(self, output: str, config: AssertionConfig) -> AssertionResult:
+    async def check(
+        self,
+        output: str,
+        config: AssertionConfig,
+        provider: Provider | None = None,
+    ) -> AssertionResult:
         expected = _expected_value(config, "not_contains")
         if expected is None:
             return AssertionResult(
