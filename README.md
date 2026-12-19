@@ -3,14 +3,13 @@
 Git-aware prompt regression testing for Python teams. Change a prompt,
 run one command, see exactly what got better or worse.
 
-> Status: M4 (Depth) complete — everything in M3 plus `similarity` and
-> `llm_judge` assertions, Markdown/HTML/JSON reports (`regtest report`,
-> with `--compare`), per-case/total cost tracking, and OpenAI +
-> Anthropic providers (bring-your-own-key via environment variables).
-> Test coverage measured at 99%. CI/PyPI publishing arrives in M5.
-> Not yet published to PyPI.
+> Status: **M5 (Ship) complete — `promptgress 0.1.0` is published on
+> PyPI** and released on GitHub. Everything in M4 plus CI (lint +
+> Python 3.10/3.12/3.14 test matrix) and trusted publishing via
+> GitHub Actions. Git-aware `--against`, a PR-comment Action, pytest
+> plugin, and docs site arrive in M6.
 
-Once published:
+## Install
 
 ```bash
 pip install promptgress
