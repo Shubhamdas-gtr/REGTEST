@@ -14,7 +14,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from promptgress.runner import SuiteRunResult
+from promptgress.assertions.base import AssertionResult
+from promptgress.config import AssertionConfig
+from promptgress.runner import SuiteRunResult, TestCaseResult
 
 if TYPE_CHECKING:
     # typing.Self exists only on Python 3.11+; we support 3.10.
@@ -110,6 +112,43 @@ class StoredRun:
     total_cost: float | None
     total_latency_ms: float
     results: list[StoredCaseResult] = field(default_factory=list)
+
+
+def stored_run_to_suite_run(stored: StoredRun) -> SuiteRunResult:
+    """Convert a loaded stored run back into the runner's result types.
+
+    Assertion configs are reconstructed with their type only (the DB
+    schema intentionally does not store expected values/schemas) —
+    enough for reporting and comparison display.
+    """
+    return SuiteRunResult(
+        suite_name=stored.suite_name,
+        provider=f"{stored.provider}/{stored.model}",
+        prompt_hash=stored.prompt_hash,
+        results=[
+            TestCaseResult(
+                test_id=case.test_id,
+                output=case.output,
+                passed=case.passed,
+                assertion_results=[
+                    (
+                        AssertionConfig(type=assertion.type),
+                        AssertionResult(
+                            passed=assertion.passed,
+                            score=assertion.score,
+                            detail=assertion.detail,
+                        ),
+                    )
+                    for assertion in case.assertions
+                ],
+                latency_ms=case.latency_ms,
+                tokens_in=case.tokens_in,
+                tokens_out=case.tokens_out,
+                cached=case.cached,
+            )
+            for case in stored.results
+        ],
+    )
 
 
 class ResultStore:
@@ -268,6 +307,13 @@ class ResultStore:
         row = self._conn.execute(
             "SELECT * FROM runs WHERE suite_name = ? ORDER BY id DESC LIMIT 1",
             (suite_name,),
+        ).fetchone()
+        return self._load_run(row) if row is not None else None
+
+    def get_latest_run_overall(self) -> StoredRun | None:
+        """Load the most recently saved run of any suite, if any."""
+        row = self._conn.execute(
+            "SELECT * FROM runs ORDER BY id DESC LIMIT 1"
         ).fetchone()
         return self._load_run(row) if row is not None else None
 

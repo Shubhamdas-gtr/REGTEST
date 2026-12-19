@@ -11,6 +11,7 @@ Expected errors are printed as friendly messages, never tracebacks.
 
 import asyncio
 import sqlite3
+from enum import Enum
 from pathlib import Path
 from typing import Annotated
 
@@ -21,14 +22,25 @@ from promptgress.compare import compare_runs
 from promptgress.config import SuiteConfig, SuiteError, load_suite
 from promptgress.providers.base import ProviderError
 from promptgress.providers.registry import available_providers
+from promptgress.reporters.html import render_run_html
+from promptgress.reporters.json_ import render_run_json
+from promptgress.reporters.markdown import render_run_markdown
 from promptgress.reporters.terminal import (
     print_comparison_results,
     print_run_results,
 )
 from promptgress.runner import RunnerError, SuiteRunResult, run_suite
-from promptgress.store import ResultStore
+from promptgress.store import ResultStore, stored_run_to_suite_run
 
 app = typer.Typer(help="REGTEST: git-aware prompt regression testing for Python teams.")
+
+
+class ReportFormat(str, Enum):
+    """Output formats accepted by ``regtest report``."""
+
+    MARKDOWN = "md"
+    HTML = "html"
+    JSON = "json"
 
 
 def _run_loaded_suite(
@@ -158,6 +170,62 @@ def _execute_compare(
     return 1 if comparison.has_regressions else 0
 
 
+def _execute_report(
+    report_format: ReportFormat,
+    *,
+    db_path: Path,
+    output: Path | None,
+) -> int:
+    """Render the latest saved run (any suite) in the requested format.
+
+    Reporting is read-only and never gates: a latest run whose
+    assertions failed still reports successfully with exit 0.
+    """
+    if not db_path.is_file():
+        typer.echo(
+            f"Error: No runs found (no database at {db_path}). "
+            "Run a suite first with 'regtest run ...'.",
+            err=True,
+        )
+        return 2
+
+    try:
+        with ResultStore(db_path) as store:
+            latest = store.get_latest_run_overall()
+    except (OSError, sqlite3.Error) as exc:
+        typer.echo(f"Error: Failed to read runs from {db_path}: {exc}", err=True)
+        return 3
+
+    if latest is None:
+        typer.echo(
+            f"Error: No runs found in {db_path}. "
+            "Run a suite first with 'regtest run ...'.",
+            err=True,
+        )
+        return 2
+
+    run = stored_run_to_suite_run(latest)
+    if report_format is ReportFormat.JSON:
+        text = render_run_json(run)
+    elif report_format is ReportFormat.HTML:
+        text = render_run_html(run)
+    else:
+        text = render_run_markdown(run)
+
+    if output is None:
+        typer.echo(text, nl=False)
+        return 0
+
+    try:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(text, encoding="utf-8")
+    except OSError as exc:
+        typer.echo(f"Error: Failed to write report to {output}: {exc}", err=True)
+        return 3
+    typer.echo(f"Report written to {output}")
+    return 0
+
+
 @app.command()
 def run(
     suite_path: Annotated[
@@ -224,6 +292,34 @@ def compare(
             db_path=db_path,
         )
     )
+
+
+@app.command()
+def report(
+    report_format: Annotated[
+        ReportFormat,
+        typer.Option(
+            "--format",
+            help="Report format: md (default), html, or json.",
+        ),
+    ] = ReportFormat.MARKDOWN,
+    db_path: Annotated[
+        Path,
+        typer.Option(
+            "--db-path",
+            help="Where runs are stored (default: .regtest/regtest.db).",
+        ),
+    ] = Path(".regtest/regtest.db"),
+    output: Annotated[
+        Path | None,
+        typer.Option(
+            "--output",
+            help="Write the report to this file instead of stdout.",
+        ),
+    ] = None,
+) -> None:
+    """Render the latest saved run in the requested format."""
+    raise typer.Exit(_execute_report(report_format, db_path=db_path, output=output))
 
 
 @app.command()
