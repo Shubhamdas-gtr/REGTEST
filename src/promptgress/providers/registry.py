@@ -9,9 +9,11 @@ the base class. That avoids circular imports and hidden side effects
 from collections.abc import Callable
 
 from promptgress.config import SuiteConfig
+from promptgress.providers.anthropic import AnthropicProvider
 from promptgress.providers.base import Provider, ProviderError
 from promptgress.providers.mock import MockProvider
 from promptgress.providers.ollama import OllamaProvider
+from promptgress.providers.openai import OpenAIProvider
 
 _PROVIDER_TYPES: dict[str, type[Provider]] = {}
 
@@ -44,6 +46,8 @@ def register_provider(
 # it on classes in their own modules) keeps registration explicit here.
 register_provider("mock")(MockProvider)
 register_provider("ollama")(OllamaProvider)
+register_provider("openai")(OpenAIProvider)
+register_provider("anthropic")(AnthropicProvider)
 
 
 def available_providers() -> tuple[str, ...]:
